@@ -1,0 +1,8 @@
+- [Telegram Publisher Architecture](telegram-publisher-arch.md) — MongoDB enabled via MONGODB_URI (not MONGODB_URL); JSON files are local cache synced from MongoDB on startup.
+- [Frontend Stack Choices](frontend-stack.md) — React+Vite on port 23899, wouter routing, shadcn+tailwind, Orval-generated hooks from @workspace/api-client-react
+- [GramJS Native Modules](gramjs-native.md) — bufferutil + utf-8-validate must be in onlyBuiltDependencies (pnpm-workspace.yaml) or server fails on start.
+- [Publishing Architecture](publishing-arch.md) — per-account parallel model: each EXECUTOR session publishes to ALL its own groups, dedup by telegramId across sessions.
+- [Obfuscation Engine](obfuscation-engine.md) — 8 strategies focused on KEYWORDS only (not full text); bots scan specific words, so heavy obfuscation on those words, rest stays clean.
+- [Scout Alternative Strategy](scout-strategy.md) — Sandbox group approach replaces needing scouts inside target groups; post-publish learning auto-builds scout reports.
+- [AI Provider Chain](ai-provider-chain.md) — Multi-key rotation engine; permanent/daily/temporary failure classification; numbered env vars _2/_3 for extra keys.
+- [Workflow Startup](workflow-startup.md) — Start with: PORT=8080 api-server & PORT=23899 BASE_PATH=/ telegram-publisher; waitForPort=23899.

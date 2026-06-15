@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Telegram Smart Publisher"
+version = "1.0.0"
+id = "artifacts/telegram-publisher"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23899
+
+[services.development]
+run = "fuser -k 23899/tcp 2>/dev/null; sleep 0.5; pnpm --filter @workspace/telegram-publisher run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/telegram-publisher", "run", "build" ]
+publicDir = "artifacts/telegram-publisher/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23899"
+BASE_PATH = "/"

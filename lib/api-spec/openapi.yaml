@@ -1,0 +1,1035 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Telegram Smart Publisher API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: sessions
+    description: Telegram session management
+  - name: groups
+    description: Telegram groups management
+  - name: bots
+    description: Guard bots management
+  - name: ads
+    description: Advertisements management
+  - name: publish
+    description: Publishing engine
+  - name: ai
+    description: AI chat integration
+  - name: scout
+    description: Scout reports and monitoring
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ─── SESSIONS ────────────────────────────────────────────────
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List all sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+
+  /sessions/request-code:
+    post:
+      operationId: requestCode
+      tags: [sessions]
+      summary: Request OTP code from Telegram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestCodeInput"
+      responses:
+        "200":
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestCodeResult"
+
+  /sessions/verify:
+    post:
+      operationId: verifySession
+      tags: [sessions]
+      summary: Verify OTP and create session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifySessionInput"
+      responses:
+        "201":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          description: Invalid code
+
+  /sessions/{id}:
+    delete:
+      operationId: deleteSession
+      tags: [sessions]
+      summary: Remove a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /sessions/stats:
+    get:
+      operationId: getSessionsStats
+      tags: [sessions]
+      summary: Sessions statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsStats"
+
+  /sessions/{id}/sync-groups:
+    post:
+      operationId: syncSessionGroups
+      tags: [sessions]
+      summary: Sync groups for a session from Telegram
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncGroupsResult"
+
+  # ─── GROUPS ────────────────────────────────────────────────
+  /groups:
+    get:
+      operationId: listGroups
+      tags: [groups]
+      summary: List all groups (optionally filtered by sessionId)
+      parameters:
+        - name: sessionId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Group"
+    post:
+      operationId: addGroup
+      tags: [groups]
+      summary: Add a group manually
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupInput"
+      responses:
+        "201":
+          description: Group added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+
+  /groups/{id}:
+    delete:
+      operationId: deleteGroup
+      tags: [groups]
+      summary: Remove a group
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /groups/stats:
+    get:
+      operationId: getGroupsStats
+      tags: [groups]
+      summary: Groups statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupsStats"
+
+  # ─── GUARD BOTS ────────────────────────────────────────────────
+  /bots:
+    get:
+      operationId: listBots
+      tags: [bots]
+      summary: List all guard bots
+      responses:
+        "200":
+          description: List of bots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GuardBot"
+    post:
+      operationId: addBot
+      tags: [bots]
+      summary: Add a guard bot to monitor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotInput"
+      responses:
+        "201":
+          description: Bot added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardBot"
+
+  /bots/{id}:
+    delete:
+      operationId: deleteBot
+      tags: [bots]
+      summary: Remove a guard bot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── ADS ────────────────────────────────────────────────
+  /ads:
+    get:
+      operationId: listAds
+      tags: [ads]
+      summary: List all advertisements
+      responses:
+        "200":
+          description: List of ads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ad"
+    post:
+      operationId: createAd
+      tags: [ads]
+      summary: Create a new advertisement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdInput"
+      responses:
+        "201":
+          description: Ad created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+
+  /ads/{id}:
+    get:
+      operationId: getAd
+      tags: [ads]
+      summary: Get ad by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ad
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+    patch:
+      operationId: updateAd
+      tags: [ads]
+      summary: Update an advertisement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdUpdate"
+      responses:
+        "200":
+          description: Updated ad
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+    delete:
+      operationId: deleteAd
+      tags: [ads]
+      summary: Delete an advertisement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /ads/{id}/generate:
+    post:
+      operationId: generateAdVariants
+      tags: [ads]
+      summary: Generate obfuscated variants for an ad
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateVariantsInput"
+      responses:
+        "200":
+          description: Generated variants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+
+  # ─── PUBLISH ────────────────────────────────────────────────
+  /publish/start:
+    post:
+      operationId: startPublishing
+      tags: [publish]
+      summary: Start a publishing campaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishCampaignInput"
+      responses:
+        "200":
+          description: Campaign started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishResult"
+
+  /publish/stop:
+    post:
+      operationId: stopPublishing
+      tags: [publish]
+      summary: Stop active publishing campaign
+      responses:
+        "200":
+          description: Stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishResult"
+
+  /publish/logs:
+    get:
+      operationId: getPublishLogs
+      tags: [publish]
+      summary: Get recent publish logs
+      responses:
+        "200":
+          description: Publish logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublishLog"
+
+  /publish/status:
+    get:
+      operationId: getPublishStatus
+      tags: [publish]
+      summary: Get current publishing status
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishStatus"
+
+  # ─── AI CHAT ────────────────────────────────────────────────
+  /ai/chat:
+    post:
+      operationId: aiChat
+      tags: [ai]
+      summary: Chat with AI assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiChatInput"
+      responses:
+        "200":
+          description: AI response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiReply"
+
+  /ai/history:
+    get:
+      operationId: getAiHistory
+      tags: [ai]
+      summary: Get AI chat history
+      responses:
+        "200":
+          description: Chat history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiMessage"
+
+  # ─── SCOUT REPORTS ────────────────────────────────────────────────
+  /scout/reports:
+    get:
+      operationId: getScoutReports
+      tags: [scout]
+      summary: Get scout monitoring reports
+      responses:
+        "200":
+          description: Scout reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScoutReport"
+
+  /scout/preflight:
+    post:
+      operationId: runPreflight
+      tags: [scout]
+      summary: Run pre-flight safety check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreflightInput"
+      responses:
+        "200":
+          description: Preflight result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreflightResult"
+
+  /scout/sandbox:
+    get:
+      operationId: getSandboxStatus
+      tags: [scout]
+      summary: Get sandbox group status
+      responses:
+        "200":
+          description: Sandbox status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+
+  /scout/sandbox/init:
+    post:
+      operationId: initSandbox
+      tags: [scout]
+      summary: Initialize sandbox group using a scout session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitSandboxInput"
+      responses:
+        "200":
+          description: Sandbox initialized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxStatus"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    # ─── SESSION SCHEMAS ────────────────────────────────────────────────
+    Session:
+      type: object
+      required: [id, sessionName, phone, accountType, status, createdAt]
+      properties:
+        id:
+          type: string
+        sessionName:
+          type: string
+        phone:
+          type: string
+        accountType:
+          type: string
+          enum: [SCOUT, EXECUTOR]
+        status:
+          type: string
+          enum: [ACTIVE, PENDING_OTP, BANNED, INACTIVE]
+        deviceModel:
+          type: ["string", "null"]
+        systemVersion:
+          type: ["string", "null"]
+        has2fa:
+          type: boolean
+        dailyPostsSent:
+          type: integer
+        maxDailyLimit:
+          type: integer
+        syncedGroupsCount:
+          type: integer
+        createdAt:
+          type: string
+
+    RequestCodeInput:
+      type: object
+      required: [phone, accountType]
+      properties:
+        phone:
+          type: string
+        accountType:
+          type: string
+          enum: [SCOUT, EXECUTOR]
+        sessionName:
+          type: string
+
+    RequestCodeResult:
+      type: object
+      required: [phoneCodeHash, sessionId]
+      properties:
+        phoneCodeHash:
+          type: string
+        sessionId:
+          type: string
+        message:
+          type: string
+
+    VerifySessionInput:
+      type: object
+      required: [sessionId, code]
+      properties:
+        sessionId:
+          type: string
+        phone:
+          type: string
+        phoneCodeHash:
+          type: string
+        code:
+          type: string
+        password2fa:
+          type: ["string", "null"]
+
+    SessionsStats:
+      type: object
+      required: [total, active, scouts, executors, banned]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        scouts:
+          type: integer
+        executors:
+          type: integer
+        banned:
+          type: integer
+        totalSyncedGroups:
+          type: integer
+
+    SyncGroupsResult:
+      type: object
+      required: [success, total, added, updated, message]
+      properties:
+        success:
+          type: boolean
+        total:
+          type: integer
+        added:
+          type: integer
+        updated:
+          type: integer
+        message:
+          type: string
+
+    # ─── GROUP SCHEMAS ────────────────────────────────────────────────
+    Group:
+      type: object
+      required: [id, groupName, canSendMessages, createdAt]
+      properties:
+        id:
+          type: string
+        telegramId:
+          type: ["string", "null"]
+        groupId:
+          type: ["string", "null"]
+        groupName:
+          type: string
+        groupUsername:
+          type: ["string", "null"]
+        canSendMessages:
+          type: boolean
+        adminBots:
+          type: array
+          items:
+            type: string
+        memberSessions:
+          type: array
+          items:
+            type: string
+        membersCount:
+          type: ["integer", "null"]
+        lastScanned:
+          type: ["string", "null"]
+        lastPosted:
+          type: ["string", "null"]
+        postCountToday:
+          type: integer
+        createdAt:
+          type: string
+
+    GroupInput:
+      type: object
+      required: [groupName]
+      properties:
+        groupId:
+          type: string
+        groupName:
+          type: string
+        groupUsername:
+          type: string
+        canSendMessages:
+          type: boolean
+
+    GroupsStats:
+      type: object
+      required: [total, active, totalPostsToday]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        canSend:
+          type: integer
+        totalPostsToday:
+          type: integer
+        uniqueSessions:
+          type: integer
+
+    # ─── BOT SCHEMAS ────────────────────────────────────────────────
+    GuardBot:
+      type: object
+      required: [id, botUsername, threatLevel, createdAt]
+      properties:
+        id:
+          type: string
+        botUsername:
+          type: string
+        blocksLinks:
+          type: boolean
+        blocksMedia:
+          type: boolean
+        blockedKeywords:
+          type: array
+          items:
+            type: string
+        activeInGroups:
+          type: array
+          items:
+            type: string
+        threatLevel:
+          type: string
+          enum: [HIGH, MEDIUM, LOW]
+        bypassStrategy:
+          type: ["string", "null"]
+        lastUpdated:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    BotInput:
+      type: object
+      required: [botUsername]
+      properties:
+        botUsername:
+          type: string
+        threatLevel:
+          type: string
+          enum: [HIGH, MEDIUM, LOW]
+        blocksLinks:
+          type: boolean
+        blocksMedia:
+          type: boolean
+        bypassStrategy:
+          type: string
+        blockedKeywords:
+          type: array
+          items:
+            type: string
+
+    # ─── AD SCHEMAS ────────────────────────────────────────────────
+    AdVariant:
+      type: object
+      required: [text, status]
+      properties:
+        text:
+          type: string
+        strategy:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [SAFE, BLOCKED, UNTESTED]
+
+    Ad:
+      type: object
+      required: [id, title, originalText, createdAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        originalText:
+          type: string
+        mediaType:
+          type: ["string", "null"]
+          enum: ["photo", "video", "document", "none", null]
+        mediaCaption:
+          type: ["string", "null"]
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdVariant"
+        createdAt:
+          type: string
+
+    AdInput:
+      type: object
+      required: [title, originalText]
+      properties:
+        title:
+          type: string
+        originalText:
+          type: string
+        mediaType:
+          type: string
+          enum: [photo, video, document, none]
+        mediaCaption:
+          type: string
+
+    AdUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        originalText:
+          type: string
+        mediaCaption:
+          type: string
+
+    GenerateVariantsInput:
+      type: object
+      required: [botUsernames]
+      properties:
+        botUsernames:
+          type: array
+          items:
+            type: string
+        count:
+          type: integer
+        extraInstructions:
+          type: ["string", "null"]
+
+    # ─── PUBLISH SCHEMAS ────────────────────────────────────────────────
+    PublishCampaignInput:
+      type: object
+      required: [adId]
+      properties:
+        adId:
+          type: string
+        variantIndex:
+          type: integer
+        allowScouts:
+          type: boolean
+        sessionIds:
+          type: array
+          items:
+            type: string
+        groupIds:
+          type: array
+          items:
+            type: string
+        excludedGroupIds:
+          type: array
+          items:
+            type: string
+        delayMin:
+          type: integer
+        delayMax:
+          type: integer
+
+    PublishResult:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    SessionProgress:
+      type: object
+      required: [sessionId, sessionName, totalGroups, publishedCount, failedCount, done]
+      properties:
+        sessionId:
+          type: string
+        sessionName:
+          type: string
+        totalGroups:
+          type: integer
+        publishedCount:
+          type: integer
+        failedCount:
+          type: integer
+        currentGroup:
+          type: ["string", "null"]
+        done:
+          type: boolean
+
+    PublishLog:
+      type: object
+      required: [id, groupName, status, timestamp]
+      properties:
+        id:
+          type: string
+        sessionName:
+          type: ["string", "null"]
+        groupName:
+          type: string
+        adTitle:
+          type: ["string", "null"]
+        messageLink:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [SUCCESS, FAILED, DELETED_BY_BOT, BLOCKED]
+        errorMessage:
+          type: ["string", "null"]
+        timestamp:
+          type: string
+
+    PublishStatus:
+      type: object
+      required: [isRunning, totalGroups, publishedCount, failedCount]
+      properties:
+        isRunning:
+          type: boolean
+        totalGroups:
+          type: integer
+        publishedCount:
+          type: integer
+        failedCount:
+          type: integer
+        currentGroup:
+          type: ["string", "null"]
+        sessionProgress:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SessionProgress"
+
+    # ─── AI SCHEMAS ────────────────────────────────────────────────
+    AiChatInput:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        context:
+          type: ["string", "null"]
+
+    AiReply:
+      type: object
+      required: [reply, timestamp]
+      properties:
+        reply:
+          type: string
+        timestamp:
+          type: string
+
+    AiMessage:
+      type: object
+      required: [id, role, content, timestamp]
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        timestamp:
+          type: string
+
+    # ─── SCOUT SCHEMAS ────────────────────────────────────────────────
+    ScoutReport:
+      type: object
+      required: [id, botUsername, actionObserved, timestamp]
+      properties:
+        id:
+          type: string
+        scoutSession:
+          type: ["string", "null"]
+        botUsername:
+          type: string
+        groupName:
+          type: ["string", "null"]
+        actionObserved:
+          type: string
+          enum: [DELETED_MESSAGE, BANNED_USER, WARNED_USER, UNKNOWN]
+        triggerContent:
+          type: ["string", "null"]
+        timestamp:
+          type: string
+
+    PreflightInput:
+      type: object
+      required: [adText, botUsernames]
+      properties:
+        adText:
+          type: string
+        botUsernames:
+          type: array
+          items:
+            type: string
+        scoutSessionId:
+          type: string
+
+    PreflightResult:
+      type: object
+      required: [safe, message]
+      properties:
+        safe:
+          type: boolean
+        message:
+          type: string
+        detectedTriggers:
+          type: array
+          items:
+            type: string
+        method:
+          type: string
+          enum: [real_telegram, keyword_check]
+
+    InitSandboxInput:
+      type: object
+      required: [scoutSessionId]
+      properties:
+        scoutSessionId:
+          type: string
+
+    SandboxStatus:
+      type: object
+      required: [initialized]
+      properties:
+        initialized:
+          type: boolean
+        groupTelegramId:
+          type: ["string", "null"]
+        groupTitle:
+          type: ["string", "null"]
+        scoutCount:
+          type: integer
+        botCount:
+          type: integer
+        createdAt:
+          type: ["string", "null"]

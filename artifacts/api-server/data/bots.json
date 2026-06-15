@@ -1,0 +1,134 @@
+[
+  {
+    "id": "3623c7ea-306d-476d-8ea2-5559c04ab49b",
+    "botUsername": "@Goldenbot_1",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T14:15:32.243Z",
+    "createdAt": "2026-06-13T14:15:32.243Z"
+  },
+  {
+    "id": "586baa8f-326c-4cde-ba86-de2f7414e780",
+    "botUsername": "@GoldenkidKbot",
+    "blocksLinks": true,
+    "blocksMedia": false,
+    "blockedKeywords": [
+      "إعلان",
+      "خصومات",
+      "سجل الآن",
+      "اشترك",
+      "ربح"
+    ],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": "استخدم حروف ذات عرض صفري + إخفاء الروابط + مرادفات",
+    "lastUpdated": "2026-06-13T14:16:26.572Z",
+    "createdAt": "2026-06-13T14:16:26.572Z"
+  },
+  {
+    "id": "0bd820fe-772d-401c-874d-1ce44dc38c4d",
+    "botUsername": "@Jabal_RoBot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [
+      "buy",
+      "sell",
+      "promo",
+      "offer",
+      "discount"
+    ],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": "استخدم التناوب العشوائي للمرادفات + تأخير النشر",
+    "lastUpdated": "2026-06-13T14:16:57.548Z",
+    "createdAt": "2026-06-13T14:16:57.548Z"
+  },
+  {
+    "id": "0d8114bf-592e-4853-a3a3-e718f51f3563",
+    "botUsername": "@QxQbot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T14:17:46.014Z",
+    "createdAt": "2026-06-13T14:17:46.014Z"
+  },
+  {
+    "id": "a648586a-7b8e-4611-8503-7241a1e23819",
+    "botUsername": "@Kyzorxbot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T14:34:58.318Z",
+    "createdAt": "2026-06-13T14:34:58.318Z"
+  },
+  {
+    "id": "d5828318-70bb-4b3e-ad2c-2373608a0776",
+    "botUsername": "@Hemayaahbot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T14:35:17.155Z",
+    "createdAt": "2026-06-13T14:35:17.155Z"
+  },
+  {
+    "id": "6fb125a0-71f6-462a-8a65-342becdedd66",
+    "botUsername": "@AdsSecurityBot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T14:35:41.866Z",
+    "createdAt": "2026-06-13T14:35:41.866Z"
+  },
+  {
+    "id": "571aeee5-3f58-4558-8354-2b8dc8e23a9f",
+    "botUsername": "@MezlaBot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T17:14:19.048Z",
+    "createdAt": "2026-06-13T17:14:19.048Z"
+  },
+  {
+    "id": "19d0cb54-e93b-40a9-b870-c90fe72aa7bf",
+    "botUsername": "@GHSecurity2Bot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T17:14:50.757Z",
+    "createdAt": "2026-06-13T17:14:50.757Z"
+  },
+  {
+    "id": "7d92e1c8-7010-40d2-baef-a44b0b1eb8bf",
+    "botUsername": "@DiamondSaBot",
+    "blocksLinks": false,
+    "blocksMedia": false,
+    "blockedKeywords": [],
+    "activeInGroups": [],
+    "threatLevel": "HIGH",
+    "bypassStrategy": null,
+    "lastUpdated": "2026-06-13T17:15:05.605Z",
+    "createdAt": "2026-06-13T17:15:05.605Z"
+  }
+]

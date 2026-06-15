@@ -1,0 +1,82 @@
+api/sessions/verify:1  Failed to load resource: the server responded with a status of 400 ()
+index-By8rat-h.js:9  POST https://pap-app--pupapp.replit.app/api/sessions/verify 400 (Bad Request)
+
+2026-06-12 02:17:24.54
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:17:24.57
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:17:24.64
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:17:24.76
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:17:25.05
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:17:25.45
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:21.99
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.00
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.02
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.06
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.10
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.14
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.24
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:22.74
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:23.19
+healthcheck failed error=healthcheck /api returned status 500
+
+2026-06-12 02:37:27.97
+artifact process exited with error error=signal: terminated artifact=artifacts/api-server
+
+2026-06-12 02:40:07.88
+at async _updateLoop (/home/runner/workspace/node_modules/.pnpm/telegram@2.26.22/node_modules/telegram/client/updates.js:191:17)
+
+2026-06-12 02:40:07.88
+at <anonymous> (/home/runner/workspace/node_modules/.pnpm/telegram@2.26.22/node_modules/telegram/client/updates.js:250:85)
+
+2026-06-12 02:40:07.88
+Error: TIMEOUT
+
+2026-06-12 02:40:47.10
+at <anonymous> (/home/runner/workspace/node_modules/.pnpm/telegram@2.26.22/node_modules/telegram/client/updates.js:250:85)
+
+2026-06-12 02:40:47.10
+at async _updateLoop (/home/runner/workspace/node_modules/.pnpm/telegram@2.26.22/node_modules/telegram/client/updates.js:184:17)
+
+2026-06-12 02:40:47.10
+at async attempts (/home/runner/workspace/node_modules/.pnpm/telegram@2.26.22/node_modules/telegram/client/updates.js:234:20)
+
+2026-06-12 02:40:47.10
+Error: TIMEOUT
+
+
+2- 2-أ نعم يجب عليك فعل هذا بالشكل المثالي بعد ذلك، يمكنني إضافة دعم MongoDB (لتخزين دائم) بمجرد إضافة MONGODB_URL للـ Secrets 2-ب--  ولقد اخبرتك سابقا انه يجب عليك اعداد وتجهيز كل شيء متبقي ولم يتم اضافته لقد اضفت كل مفاتيح المتغيرات وكل شيء نحتاجه الى الاسرار ولذالك يجب عليك ايضا اعدادها 2-ج-- وايضا وصلني الكود ولكن عندما قمت بالتسجيل فشلت العملية 
+
+3- index-By8rat-h.js:9  POST https://pap-app--pupapp.replit.app/api/ads 400 (Bad Request) 
+السلام عليكم جميعًا
+أحتاج أشخاص مهتمين بالبحوث العلمية والنشر الأكاديمي في مجال الطب، سواء شباب أو بنات.
+عندنا بحث نشتغل عليه ونحتاج مشاركين مهتمين.  
+إذا فيه أحد مهتم وحاب يشارك معنا ويكتسب خبرة بحثية، حتى لو ما سبق له نشر أبحاث علمية يكلمني
+
+4- البوت يتعرف على كلمة مرحبا فقط وهذا في قمة الغباء يجب تصحيح ذالك بشكل مثالي جدا جدا والاستجابه اعتمادا على السؤال المطروح من فضلك وتوضيح الاعمال التي يستطيع البوت فعلها فقط لاعلام المستخدم ان البوت لا يستطيع تجاوز هذه الاشياء مثلا تعديل نصوص الاعلانات الاجابة عن اشياء بخصوص التطبيق او الجلسات المستخدمة وتفاصيلها وتفاصيل العمليات المستخدمة وغيرها 
