@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { findAll, insertOne, deleteOne, generateId, now } from "../lib/store.js";
-import { getPoolStatus, getTotalKeys, resetKey, reloadPool, getAndClearNotifications, type Provider, type StoredKey } from "../lib/ai-provider.js";
+import { getPoolStatus, getTotalKeys, resetKey, reloadPool, reloadEnvKeys, testSingleKey, getAndClearNotifications, type Provider, type StoredKey } from "../lib/ai-provider.js";
 
 const router: IRouter = Router();
 
@@ -79,6 +79,25 @@ router.post("/ai-keys/reset", async (req, res): Promise<void> => {
   const ok = resetKey(envName);
   if (!ok) { res.status(404).json({ error: "المفتاح غير موجود في المجمع" }); return; }
   res.json({ success: true, message: `تم إعادة تعيين المفتاح ${envName}` });
+});
+
+// ─── Force reload env keys from process.env ───────────────────────────────────
+
+router.post("/ai-keys/reload-env", async (req, res): Promise<void> => {
+  reloadEnvKeys();
+  const statuses = getPoolStatus();
+  const total = getTotalKeys();
+  const available = statuses.filter(s => s.status === "available").length;
+  res.json({ success: true, message: "تم إعادة تحميل المفاتيح البيئية", total, available, keys: statuses });
+});
+
+// ─── Test a single key by envName ─────────────────────────────────────────────
+
+router.post("/ai-keys/test-single", async (req, res): Promise<void> => {
+  const { envName } = req.body as { envName?: string };
+  if (!envName) { res.status(400).json({ error: "envName مطلوب" }); return; }
+  const result = await testSingleKey(envName);
+  res.json(result);
 });
 
 // ─── Test all keys in rotation ────────────────────────────────────────────────

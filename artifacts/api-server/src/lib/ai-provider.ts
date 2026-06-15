@@ -49,6 +49,19 @@ const TEMP_RETRY_MS   =  3 * 60 * 1000;
 const keyPool: KeyState[] = [];
 let envKeysLoaded = false;
 
+/** Force reload of env keys (call after user updates a Replit Secret without restarting). */
+export function reloadEnvKeys(): void {
+  // Remove all current env-sourced entries from the pool
+  const envEntries = keyPool.filter(k => k.source === "env");
+  envEntries.forEach(k => {
+    const idx = keyPool.indexOf(k);
+    if (idx !== -1) keyPool.splice(idx, 1);
+  });
+  envKeysLoaded = false;
+  loadEnvKeys();
+  logger.info({ total: keyPool.filter(k => k.source === "env").length }, "Env keys force-reloaded");
+}
+
 // ─── Notification system ──────────────────────────────────────────────────────
 
 export interface KeyNotification {
@@ -214,6 +227,18 @@ function markFailed(ks: KeyState, err: unknown): void {
 
 const CALL_TIMEOUT_MS = 12_000; // 12s per provider call
 
+// OpenRouter free models to try in order — rotates automatically when one hits its daily limit.
+const OPENROUTER_FREE_MODELS = [
+  "google/gemini-2.0-flash-exp:free",
+  "deepseek/deepseek-r1-0528:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "mistralai/mistral-7b-instruct:free",
+  "meta-llama/llama-3.1-8b-instruct:free",
+  "google/gemma-2-9b-it:free",
+  "meta-llama/llama-3.2-3b-instruct:free",
+  "microsoft/phi-3-mini-128k-instruct:free",
+];
+
 async function callOpenRouter(key: string, messages: ChatMessage[]): Promise<string> {
   const OpenAI = (await import("openai")).default;
   const openai = new OpenAI({
@@ -222,12 +247,32 @@ async function callOpenRouter(key: string, messages: ChatMessage[]): Promise<str
     timeout: CALL_TIMEOUT_MS,
     defaultHeaders: { "HTTP-Referer": "https://telegram-publisher.replit.app", "X-Title": "Telegram Publisher" },
   });
-  const res = await openai.chat.completions.create({
-    model: "meta-llama/llama-3.2-3b-instruct:free",
-    messages,
-    max_tokens: 2500,
-  });
-  return res.choices[0]?.message?.content ?? "";
+
+  let lastErr: unknown;
+  for (const model of OPENROUTER_FREE_MODELS) {
+    try {
+      const res = await openai.chat.completions.create({ model, messages, max_tokens: 2500 });
+      const text = res.choices[0]?.message?.content ?? "";
+      if (text.trim()) {
+        if (model !== OPENROUTER_FREE_MODELS[0]) {
+          logger.info({ model }, "OpenRouter: used fallback model");
+        }
+        return text;
+      }
+      throw new Error("رد فارغ");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
+      // Auth/credit errors — no point trying other models, propagate to markFailed
+      if (msg.includes("401") || msg.includes("402") || lower.includes("invalid") || lower.includes("credits")) {
+        throw err;
+      }
+      // 429 or model-not-found — try next model
+      lastErr = err;
+      logger.warn({ model, err: msg.slice(0, 80) }, "OpenRouter model failed, trying next");
+    }
+  }
+  throw lastErr ?? new Error("فشلت جميع نماذج OpenRouter");
 }
 
 // Gemini model priority list — tries each until one works.
@@ -434,6 +479,26 @@ export function resetKey(envName: string): boolean {
   ks.failType = undefined; ks.failedAt = undefined; ks.failReason = undefined;
   logger.info({ envName }, "Key manually reset");
   return true;
+}
+
+/** Test a single key by envName and return result without touching pool failure state. */
+export async function testSingleKey(envName: string): Promise<{ success: boolean; model?: string; sample?: string; error?: string }> {
+  ensurePool();
+  const ks = keyPool.find(k => k.envName === envName);
+  if (!ks) return { success: false, error: "المفتاح غير موجود في المجمع" };
+
+  const messages: ChatMessage[] = [
+    { role: "system", content: "أجب بجملة قصيرة جداً." },
+    { role: "user", content: "قل: الاتصال يعمل" },
+  ];
+
+  try {
+    const text = await callProvider(ks, messages);
+    return { success: true, sample: text.slice(0, 200) };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { success: false, error: msg.slice(0, 400) };
+  }
 }
 
 function buildStatusSummary(): string {

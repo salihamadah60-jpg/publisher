@@ -220,6 +220,35 @@ export default function AIKeysPage() {
     onError: (e: Error) => toast({ title: "خطأ في الاختبار", description: e.message, variant: "destructive" }),
   });
 
+  const reloadEnvMutation = useMutation({
+    mutationFn: () => apiFetch("/ai-keys/reload-env", { method: "POST", body: JSON.stringify({}) }),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["ai-keys-status"] });
+      toast({
+        title: "🔄 تم التحديث",
+        description: `${data.message} — ${data.available} متاح من ${data.total} مفتاح`,
+      });
+    },
+    onError: (e: Error) => toast({ title: "خطأ", description: e.message, variant: "destructive" }),
+  });
+
+  const [singleTestResults, setSingleTestResults] = useState<Record<string, { success: boolean; sample?: string; error?: string } | "loading">>({});
+  const testSingleKey = async (envName: string) => {
+    setSingleTestResults(prev => ({ ...prev, [envName]: "loading" }));
+    try {
+      const data = await apiFetch("/ai-keys/test-single", { method: "POST", body: JSON.stringify({ envName }) });
+      setSingleTestResults(prev => ({ ...prev, [envName]: data }));
+      toast({
+        title: data.success ? "✅ المفتاح يعمل" : "❌ المفتاح فاشل",
+        description: data.success ? data.sample?.slice(0, 100) : data.error?.slice(0, 150),
+        variant: data.success ? "default" : "destructive",
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setSingleTestResults(prev => ({ ...prev, [envName]: { success: false, error: msg } }));
+    }
+  };
+
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.provider || !form.key.trim()) return;
@@ -298,6 +327,17 @@ export default function AIKeysPage() {
               {testMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <TestTube className="w-4 h-4" />}
               {testMutation.isPending ? "جاري الاختبار..." : "فحص جميع المفاتيح"}
             </Button>
+            <Button
+              onClick={() => reloadEnvMutation.mutate()}
+              disabled={reloadEnvMutation.isPending}
+              className="w-full gap-2"
+              variant="outline"
+              title="إذا غيّرت قيمة Secret في Replit اضغط هنا لتحميله فوراً بدون restart"
+            >
+              {reloadEnvMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              {reloadEnvMutation.isPending ? "جاري التحديث..." : "تحديث المفاتيح البيئية"}
+            </Button>
+            <p className="text-xs text-muted-foreground text-center">اضغطه بعد تغيير أي Secret في Replit</p>
             {testResult && (
               <div className={`text-xs p-2 rounded-lg ${testResult.success ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
                 {testResult.success
@@ -455,8 +495,20 @@ export default function AIKeysPage() {
                         <p className="text-xs text-red-500 mt-0.5 truncate" title={k.failReason}>{k.failReason.slice(0, 80)}</p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       {statusBadge(k.status, k.retryAfterMs)}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => testSingleKey(k.envName)}
+                        disabled={singleTestResults[k.envName] === "loading"}
+                        title="اختبار هذا المفتاح بشكل منفرد"
+                      >
+                        {singleTestResults[k.envName] === "loading"
+                          ? <Loader2 className="w-3 h-3 animate-spin" />
+                          : <TestTube className="w-3 h-3" />}
+                      </Button>
                       {k.status !== "available" && k.status !== "permanent_fail" && (
                         <Button
                           variant="ghost"
@@ -470,6 +522,14 @@ export default function AIKeysPage() {
                         </Button>
                       )}
                     </div>
+                    {singleTestResults[k.envName] && singleTestResults[k.envName] !== "loading" && (() => {
+                      const r = singleTestResults[k.envName] as { success: boolean; sample?: string; error?: string };
+                      return (
+                        <div className={`w-full mt-1 text-xs px-2 py-1 rounded-lg ${r.success ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+                          {r.success ? `✅ ${r.sample?.slice(0, 80)}` : `❌ ${r.error?.slice(0, 120)}`}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>
