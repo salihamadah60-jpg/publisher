@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { findAll, insertOne, deleteOne, generateId, now } from "../lib/store.js";
-import { getPoolStatus, getTotalKeys, resetKey, reloadPool, type Provider, type StoredKey } from "../lib/ai-provider.js";
+import { getPoolStatus, getTotalKeys, resetKey, reloadPool, getAndClearNotifications, type Provider, type StoredKey } from "../lib/ai-provider.js";
 
 const router: IRouter = Router();
 
@@ -13,6 +13,13 @@ router.get("/ai-keys/status", async (req, res): Promise<void> => {
   const total = getTotalKeys();
   const available = statuses.filter(s => s.status === "available").length;
   res.json({ total, available, keys: statuses });
+});
+
+// ─── Notifications (auto-renewal events) ─────────────────────────────────────
+
+router.get("/ai-keys/notifications", async (req, res): Promise<void> => {
+  const notifications = getAndClearNotifications();
+  res.json(notifications);
 });
 
 // ─── List UI-managed keys ─────────────────────────────────────────────────────

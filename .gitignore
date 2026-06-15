@@ -47,3 +47,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Sensitive data — API keys stored via UI (stored in MongoDB only)
+artifacts/api-server/data/ai_keys.json

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
   TestTube,
   Loader2,
   ShieldCheck,
+  Bell,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -56,6 +57,15 @@ interface StoredKey {
   addedAt: string;
 }
 
+interface KeyNotification {
+  id: string;
+  type: "daily_restored";
+  provider: Provider;
+  envName: string;
+  label?: string;
+  restoredAt: number;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
@@ -74,11 +84,11 @@ async function apiFetch(path: string, opts?: RequestInit) {
 }
 
 const PROVIDER_META: Record<Provider, { label: string; color: string; renewable: string; envVar: string }> = {
-  openrouter: { label: "OpenRouter", color: "bg-purple-100 text-purple-700", renewable: "يتطلب شراء رصيد", envVar: "OPENROUTER_API_KEY" },
-  gemini:     { label: "Google Gemini", color: "bg-blue-100 text-blue-700", renewable: "مجاني — يتجدد يومياً", envVar: "GEMINI_API_KEY" },
-  github:     { label: "GitHub GPT", color: "bg-gray-100 text-gray-700", renewable: "مجاني — يتجدد يومياً", envVar: "GITHUB_GPT" },
-  groq:       { label: "Groq (Llama)", color: "bg-orange-100 text-orange-700", renewable: "مجاني — يتجدد يومياً", envVar: "GROQ_API_KEY" },
-  huggingface:{ label: "HuggingFace", color: "bg-yellow-100 text-yellow-700", renewable: "مجاني — محدود", envVar: "HUGGINGFACE_TOKEN" },
+  openrouter: { label: "OpenRouter",     color: "bg-purple-100 text-purple-700", renewable: "يتطلب شراء رصيد",    envVar: "OPENROUTER_API_KEY" },
+  gemini:     { label: "Google Gemini",  color: "bg-blue-100 text-blue-700",     renewable: "مجاني — يتجدد يومياً", envVar: "GEMINI_API_KEY"    },
+  github:     { label: "GitHub GPT",     color: "bg-gray-100 text-gray-700",     renewable: "مجاني — يتجدد يومياً", envVar: "GITHUB_GPT"        },
+  groq:       { label: "Groq (Llama)",   color: "bg-orange-100 text-orange-700", renewable: "مجاني — يتجدد يومياً", envVar: "GROQ_API_KEY"      },
+  huggingface:{ label: "HuggingFace",    color: "bg-yellow-100 text-yellow-700", renewable: "مجاني — محدود",        envVar: "HUGGINGFACE_TOKEN" },
 };
 
 function statusBadge(status: KeyStatus, retryAfterMs?: number) {
@@ -102,6 +112,9 @@ export default function AIKeysPage() {
   const [form, setForm] = useState({ provider: "" as Provider | "", label: "", key: "" });
   const [showKey, setShowKey] = useState(false);
 
+  // Track previous key statuses for detecting daily→available transitions
+  const prevStatusRef = useRef<Record<string, KeyStatus>>({});
+
   // Queries
   const { data: status, isLoading: loadingStatus, refetch: refetchStatus } = useQuery<StatusData>({
     queryKey: ["ai-keys-status"],
@@ -113,6 +126,49 @@ export default function AIKeysPage() {
     queryKey: ["ai-keys-list"],
     queryFn: () => apiFetch("/ai-keys"),
   });
+
+  // Detect daily_limit → available transitions for inline toast notifications
+  useEffect(() => {
+    if (!status?.keys) return;
+    const prev = prevStatusRef.current;
+    for (const k of status.keys) {
+      if (prev[k.envName] === "daily_limit" && k.status === "available") {
+        const label = k.label || PROVIDER_META[k.provider]?.label || k.envName;
+        toast({
+          title: "🎉 مفتاح تم تجديده!",
+          description: `مفتاح "${label}" أصبح متاحاً مجدداً`,
+        });
+      }
+    }
+    const next: Record<string, KeyStatus> = {};
+    for (const k of status.keys) next[k.envName] = k.status;
+    prevStatusRef.current = next;
+  }, [status?.keys, toast]);
+
+  // Poll backend notifications (auto-renewal events from background job)
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const notifications: KeyNotification[] = await apiFetch("/ai-keys/notifications");
+        for (const n of notifications) {
+          if (n.type === "daily_restored") {
+            const label = n.label || PROVIDER_META[n.provider]?.label || n.envName;
+            toast({
+              title: "🔄 تجديد تلقائي!",
+              description: `مفتاح "${label}" تم اختباره وهو يعمل الآن`,
+            });
+            qc.invalidateQueries({ queryKey: ["ai-keys-status"] });
+          }
+        }
+      } catch {
+        // ignore polling errors
+      }
+    };
+
+    poll();
+    const id = setInterval(poll, 60_000); // poll every 60s
+    return () => clearInterval(id);
+  }, [toast, qc]);
 
   // Mutations
   const addMutation = useMutation({
@@ -172,6 +228,7 @@ export default function AIKeysPage() {
 
   const available = status?.available ?? 0;
   const total = status?.total ?? 0;
+  const dailyCount = status?.keys?.filter(k => k.status === "daily_limit").length ?? 0;
 
   return (
     <div className="space-y-6">
@@ -185,6 +242,17 @@ export default function AIKeysPage() {
           إدارة مفاتيح API لمزودي الذكاء الاصطناعي. يتم تجربة المفاتيح بالترتيب تلقائياً عند الفشل.
         </p>
       </div>
+
+      {/* Auto-renewal notice */}
+      {dailyCount > 0 && (
+        <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+          <Bell className="w-4 h-4 mt-0.5 shrink-0" />
+          <div>
+            <span className="font-semibold">تجديد تلقائي نشط:</span>{" "}
+            {dailyCount} مفتاح بحد يومي — النظام يختبرها تلقائياً كل 30 دقيقة ويُشعرك فور عودتها للعمل.
+          </div>
+        </div>
+      )}
 
       {/* Summary + Test */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -307,6 +375,18 @@ export default function AIKeysPage() {
                     {showKey ? "إخفاء" : "عرض"}
                   </button>
                 </div>
+                {/* Gemini AQ-key note */}
+                {form.provider === "gemini" && (
+                  <p className="text-xs text-blue-600 bg-blue-50 border border-blue-100 rounded-lg px-2.5 py-1.5 mt-1">
+                    ✅ مفاتيح Gemini بصيغة <code className="font-mono">AQ.</code> و <code className="font-mono">AIza</code> كلاهما مدعوم.
+                  </p>
+                )}
+                {/* GitHub key note */}
+                {form.provider === "github" && (
+                  <p className="text-xs text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-2.5 py-1.5 mt-1">
+                    ⚠️ يجب أن يكون الـ PAT من نوع <strong>Classic Token</strong> أو Fine-grained مع صلاحية <strong>Models: read</strong>. تاريخ الانتهاء غير مؤثر.
+                  </p>
+                )}
               </div>
 
               <Button
@@ -324,8 +404,8 @@ export default function AIKeysPage() {
               <p className="text-xs font-semibold text-muted-foreground">روابط الحصول على المفاتيح:</p>
               <ul className="space-y-1 text-xs text-muted-foreground">
                 <li>• <strong>OpenRouter:</strong> <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-primary hover:underline">openrouter.ai/keys</a></li>
-                <li>• <strong>Google Gemini:</strong> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-primary hover:underline">aistudio.google.com/apikey</a></li>
-                <li>• <strong>GitHub GPT:</strong> <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer" className="text-primary hover:underline">github.com/settings/tokens</a></li>
+                <li>• <strong>Google Gemini:</strong> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-primary hover:underline">aistudio.google.com/apikey</a> <span className="text-blue-600">(يدعم AQ. و AIza)</span></li>
+                <li>• <strong>GitHub GPT:</strong> <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer" className="text-primary hover:underline">github.com/settings/tokens</a> <span className="text-gray-500">(Classic PAT أو Fine-grained + Models:read)</span></li>
                 <li>• <strong>Groq:</strong> <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-primary hover:underline">console.groq.com/keys</a></li>
                 <li>• <strong>HuggingFace:</strong> <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer" className="text-primary hover:underline">huggingface.co/settings/tokens</a></li>
               </ul>
@@ -372,19 +452,19 @@ export default function AIKeysPage() {
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 font-mono truncate">{k.envName}</p>
                       {k.failReason && (
-                        <p className="text-xs text-red-500 mt-0.5 truncate" title={k.failReason}>{k.failReason.slice(0, 60)}</p>
+                        <p className="text-xs text-red-500 mt-0.5 truncate" title={k.failReason}>{k.failReason.slice(0, 80)}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {statusBadge(k.status, k.retryAfterMs)}
-                      {k.status !== "available" && (
+                      {k.status !== "available" && k.status !== "permanent_fail" && (
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7"
                           onClick={() => resetMutation.mutate(k.envName)}
                           disabled={resetMutation.isPending}
-                          title="إعادة تعيين"
+                          title="إعادة تعيين يدوي"
                         >
                           <RefreshCw className="w-3 h-3" />
                         </Button>
@@ -432,6 +512,17 @@ export default function AIKeysPage() {
                 </div>
               ))}
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* No keys notice */}
+      {uiKeys !== undefined && !loadingKeys && uiKeys.length === 0 && total === 0 && (
+        <Card className="border-dashed border-2 border-border shadow-none">
+          <CardContent className="py-10 text-center space-y-2">
+            <Key className="w-8 h-8 text-muted-foreground/40 mx-auto" />
+            <p className="text-sm font-medium text-muted-foreground">لا توجد مفاتيح بعد</p>
+            <p className="text-xs text-muted-foreground">أضف مفتاحاً واحداً على الأقل من النموذج أعلاه لتفعيل المساعد الذكي</p>
           </CardContent>
         </Card>
       )}

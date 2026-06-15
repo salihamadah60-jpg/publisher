@@ -56,6 +56,11 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
+  // Start AI key auto-renewal checker (runs every 30 min in background)
+  import("./lib/ai-provider.js").then(({ startDailyKeyRenewalChecker }) => {
+    startDailyKeyRenewalChecker();
+  }).catch(() => {});
+
   const mongoUrl = process.env.MONGODB_URI || process.env.MONGODB_URL;
   if (mongoUrl) {
     import("./lib/store.js").then(({ syncFromMongoDB }) => {

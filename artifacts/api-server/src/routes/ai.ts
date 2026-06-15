@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { findAll, findById, insertOne, generateId, now } from "../lib/store.js";
+import { findAll, insertOne, generateId, now } from "../lib/store.js";
 import { AiChatBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -9,6 +9,8 @@ interface AiMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
+  usedProvider?: string;
+  usedKey?: string;
 }
 
 // ─── Knowledge Base ───────────────────────────────────────────────────────────
@@ -269,7 +271,6 @@ function generateAiResponse(message: string): string {
     }
   }
 
-  // Generic fallback — try to give contextual advice
   const words = msg.split(/\s+/).slice(0, 6).join(" ");
   return `شكراً على سؤالك حول: "${words}...".
 
@@ -310,7 +311,6 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
   };
   insertOne("ai_messages", userMessage);
 
-  // Load recent history for context (last 10 exchanges)
   const history = findAll<AiMessage>("ai_messages")
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
     .slice(-20)
@@ -319,16 +319,18 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
 
   let replyText: string;
   let aiProvider: string | undefined;
+  let aiKey: string | undefined;
 
   try {
     const { chatWithAI } = await import("../lib/ai-provider.js");
     const result = await chatWithAI(parsed.data.message, history);
     replyText = result.text;
     aiProvider = result.usedProvider;
+    aiKey = result.usedKey;
   } catch (err) {
-    // Fallback to pattern-based if all AI keys fail
     const msg = err instanceof Error ? err.message.slice(0, 200) : String(err);
     replyText = generateAiResponse(parsed.data.message);
+    aiProvider = "pattern";
     req.log.warn({ err: msg }, "AI chat fallback to pattern-based");
   }
 
@@ -337,11 +339,13 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
     role: "assistant",
     content: replyText,
     timestamp: now(),
+    usedProvider: aiProvider,
+    usedKey: aiKey,
   };
   insertOne("ai_messages", assistantMessage);
 
   req.log.info({ messageLength: parsed.data.message.length, aiProvider }, "AI chat processed");
-  res.json({ reply: replyText, timestamp: assistantMessage.timestamp, aiProvider });
+  res.json({ reply: replyText, timestamp: assistantMessage.timestamp, aiProvider, aiKey });
 });
 
 router.delete("/ai/history", async (req, res): Promise<void> => {

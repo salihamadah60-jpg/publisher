@@ -111,7 +111,7 @@ export async function syncFromMongoDB(): Promise<void> {
   const db = await getMongoDB();
   if (!db) return;
 
-  const collections = ["sessions", "groups", "bots", "ads", "publish_logs", "ai_messages", "scout_reports"];
+  const collections = ["sessions", "groups", "bots", "ads", "publish_logs", "ai_messages", "scout_reports", "ai_keys"];
   for (const col of collections) {
     try {
       const docs = await db.collection(col).find({}, { projection: { _id: 0 } }).toArray();

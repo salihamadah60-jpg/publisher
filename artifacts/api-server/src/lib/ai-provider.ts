@@ -49,6 +49,23 @@ const TEMP_RETRY_MS   =  3 * 60 * 1000;
 const keyPool: KeyState[] = [];
 let envKeysLoaded = false;
 
+// ─── Notification system ──────────────────────────────────────────────────────
+
+export interface KeyNotification {
+  id: string;
+  type: "daily_restored";
+  provider: Provider;
+  envName: string;
+  label?: string;
+  restoredAt: number;
+}
+
+const _notifications: KeyNotification[] = [];
+
+export function getAndClearNotifications(): KeyNotification[] {
+  return _notifications.splice(0, _notifications.length);
+}
+
 // ─── Key pool initialisation ──────────────────────────────────────────────────
 
 function readEnvKeys(baseVar: string, provider: Provider): KeyState[] {
@@ -143,14 +160,16 @@ function markFailed(ks: KeyState, err: unknown): void {
     } else if (msg.includes("401") || lower.includes("invalid")) {
       ks.failType = "permanent";
     } else if (msg.includes("404") || lower.includes("no endpoints found") || lower.includes("not found")) {
-      ks.failType = "permanent"; // wrong model or no access — operator must fix model name
+      ks.failType = "permanent";
     } else {
       ks.failType = "temporary";
     }
   } else if (ks.provider === "gemini") {
     if (lower.includes("resource_exhausted") || lower.includes("quota") || msg.includes("429")) {
       ks.failType = "daily";
-    } else if (msg.includes("401") || lower.includes("api_key_invalid") || lower.includes("invalid api key")) {
+    } else if (msg.includes("401") || lower.includes("api_key_invalid") || lower.includes("invalid api key") || lower.includes("api key not valid")) {
+      ks.failType = "permanent";
+    } else if (msg.includes("400") && (lower.includes("invalid") || lower.includes("not found"))) {
       ks.failType = "permanent";
     } else {
       ks.failType = "temporary";
@@ -158,8 +177,11 @@ function markFailed(ks: KeyState, err: unknown): void {
   } else if (ks.provider === "github") {
     if (msg.includes("429") || lower.includes("rate limit") || lower.includes("too many requests")) {
       ks.failType = "daily";
-    } else if (msg.includes("401") || lower.includes("unauthorized")) {
+    } else if (msg.includes("401") || lower.includes("unauthorized") || lower.includes("bad credentials")) {
+      // GitHub 401: token might be expired, missing Models permission, or wrong format.
+      // Tokens without expiry date work fine — check that the PAT has GitHub Models access.
       ks.failType = "permanent";
+      ks.failReason = "401 Bad credentials — تأكد أن الـ PAT لديه صلاحية GitHub Models (classic token أو fine-grained مع Models:read). تاريخ الانتهاء غير مهم.";
     } else {
       ks.failType = "temporary";
     }
@@ -208,11 +230,14 @@ async function callOpenRouter(key: string, messages: ChatMessage[]): Promise<str
   return res.choices[0]?.message?.content ?? "";
 }
 
+// Gemini model priority list — tries each until one works.
+// Supports both legacy (AIza...) and newer (AQ...) key formats.
+const GEMINI_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-flash-latest"];
+
 async function callGemini(key: string, messages: ChatMessage[]): Promise<string> {
   const { GoogleGenerativeAI } = await import("@google/generative-ai");
   const genAI = new GoogleGenerativeAI(key);
-  const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-  // Filter out system messages — prepend as text instead
+
   const nonSystem = messages.filter(m => m.role !== "system");
   const history = nonSystem.slice(0, -1).map(m => ({
     role: m.role === "assistant" ? "model" : "user" as const,
@@ -221,15 +246,32 @@ async function callGemini(key: string, messages: ChatMessage[]): Promise<string>
   const last = nonSystem[nonSystem.length - 1];
   const systemMsg = messages.find(m => m.role === "system");
   const userText = systemMsg ? `[تعليمات النظام: ${systemMsg.content}]\n\n${last.content}` : last.content;
-  const chat = model.startChat({ history });
-  const abortController = new AbortController();
-  const timer = setTimeout(() => abortController.abort(), CALL_TIMEOUT_MS);
-  try {
-    const result = await chat.sendMessage(userText, { signal: abortController.signal } as never);
-    return result.response.text();
-  } finally {
-    clearTimeout(timer);
+
+  let lastErr: unknown;
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName });
+      const chat = model.startChat({ history });
+      const abortController = new AbortController();
+      const timer = setTimeout(() => abortController.abort(), CALL_TIMEOUT_MS);
+      try {
+        const result = await chat.sendMessage(userText, { signal: abortController.signal } as never);
+        return result.response.text();
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // If quota/auth error — don't try next model, propagate immediately
+      if (msg.includes("429") || msg.toLowerCase().includes("quota") || msg.toLowerCase().includes("resource_exhausted") || msg.includes("401") || msg.toLowerCase().includes("api_key_invalid") || msg.toLowerCase().includes("api key not valid")) {
+        throw err;
+      }
+      // Model not found — try next
+      lastErr = err;
+      logger.warn({ model: modelName, err: msg }, "Gemini model failed, trying next");
+    }
   }
+  throw lastErr;
 }
 
 async function callGitHub(key: string, messages: ChatMessage[]): Promise<string> {
@@ -403,4 +445,67 @@ function buildStatusSummary(): string {
     if (k.status === "permanent_fail") return `• ${k.envName}: ❌ دائم`;
     return `• ${k.envName}: ⚠️ مؤقت`;
   }).join("\n");
+}
+
+// ─── Auto-renewal background checker ─────────────────────────────────────────
+
+const TEST_MESSAGES: ChatMessage[] = [
+  { role: "system", content: "أجب بكلمة واحدة فقط." },
+  { role: "user", content: "قل: ok" },
+];
+
+// Test a single daily-limit key silently. If it passes, mark it available and notify.
+async function testDailyKey(ks: KeyState): Promise<void> {
+  try {
+    const text = await callProvider(ks, TEST_MESSAGES);
+    if (!text?.trim()) return;
+    // Key is working again — restore it
+    const wasLabel = ks.label;
+    ks.failType = undefined;
+    ks.failedAt = undefined;
+    ks.failReason = undefined;
+    logger.info({ envName: ks.envName }, "Daily-limit key restored by auto-renewal check");
+    _notifications.push({
+      id: crypto.randomUUID(),
+      type: "daily_restored",
+      provider: ks.provider,
+      envName: ks.envName,
+      label: wasLabel,
+      restoredAt: Date.now(),
+    });
+  } catch {
+    // Still failing — leave as-is
+  }
+}
+
+let renewalIntervalId: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * Starts a background job that proactively re-tests daily-limit keys every 30 minutes.
+ * When a key becomes available again, a notification is queued for the frontend.
+ */
+export function startDailyKeyRenewalChecker(): void {
+  if (renewalIntervalId) return; // already running
+
+  const CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+
+  const runCheck = () => {
+    ensurePool();
+    const dailyKeys = keyPool.filter(k => k.failType === "daily");
+    if (dailyKeys.length === 0) return;
+
+    logger.info({ count: dailyKeys.length }, "Auto-renewal: testing daily-limit keys");
+    for (const ks of dailyKeys) {
+      // Only test keys that have been failing for at least 20 hours (close to reset)
+      const age = Date.now() - (ks.failedAt ?? 0);
+      if (age >= 20 * 60 * 60 * 1000) {
+        testDailyKey(ks).catch(() => {});
+      }
+    }
+  };
+
+  renewalIntervalId = setInterval(runCheck, CHECK_INTERVAL_MS);
+  // Also run once shortly after startup (2 min) in case keys from a previous session are ready
+  setTimeout(runCheck, 2 * 60 * 1000);
+  logger.info("Daily key auto-renewal checker started (every 30 min)");
 }
